@@ -1,0 +1,5 @@
+apiVersion: v2
+name: Drift Detection System
+description: Drift detection engine core
+version: 1.0.0
+appVersion: 1.0

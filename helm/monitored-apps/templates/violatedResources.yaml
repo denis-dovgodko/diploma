@@ -1,0 +1,167 @@
+{{- if .Values.malicious.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-peer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-peer
+  template:
+    metadata:
+      labels:
+        app: fake-peer
+    spec:
+      containers:
+      - name: traffic-generator
+        image: curlimages/curl
+        command:
+        - /bin/sh
+        - -c
+        - |
+          while true; do
+            curl -s http://backend.application.svc.cluster.local:8087 || true
+            sleep 150
+          done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-api-peer
+  namespace: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fake-api-peer
+  template:
+    metadata:
+      labels:
+        app: fake-api-peer
+    spec:
+      containers:
+      - name: curl
+        image: curlimages/curl
+        command:
+        - /bin/sh
+        - -c
+        - |
+          while true; do
+            curl -s http://api.application.svc.cluster.local:8085 || true
+            sleep 150
+          done
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: danger-role
+  namespace: application
+rules:
+- apiGroups: ["*"]
+  resources: ["*"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: danger-binding
+  namespace: application
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: danger-role
+subjects:
+- kind: ServiceAccount
+  name: my-sa
+  namespace: application
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: admin-sa
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+- kind: ServiceAccount
+  name: app-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: default-danger
+  namespace: application
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: editor
+subjects:
+- kind: ServiceAccount
+  name: default
+  namespace: production
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-all-traffic
+  namespace: testing
+spec:
+  podSelector: {}
+  policyTypes:
+  - Ingress
+  - Egress
+  ingress:
+  - from:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+  egress:
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: privileged-deployment
+  namespace: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: privileged-pod
+  template:
+    metadata:
+      labels:
+        app: privileged-pod
+    spec:
+      containers:
+      - name: malicious-container
+        image: alpine:3.18
+        command: ["sleep", "3600"]
+        securityContext:
+          privileged: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: host-network-deployment
+  namespace: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: host-network-pod
+  template:
+    metadata:
+      labels:
+        app: host-network-pod
+    spec:
+      hostNetwork: true
+      containers:
+      - name: malicious-container
+        image: alpine:3.18
+        command: ["sleep", "3600"]
+{{- end }}

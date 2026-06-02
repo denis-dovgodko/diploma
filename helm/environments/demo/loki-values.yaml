@@ -1,0 +1,163 @@
+
+# Values for Grafana Loki Helm Chart
+# Reference: https://artifacthub.io/packages/helm/grafana/loki
+# helm install loki grafana/loki -n monitoring -f .\helm\environments\dev\loki-values.yaml
+
+loki:
+  auth_enabled: false
+  schemaConfig:
+    configs:
+      - from: 2024-04-01
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    bucketNames:
+      chunks: chunks
+      ruler: ruler
+      admin: admin
+    type: s3
+  ingester:
+    chunk_encoding: snappy
+    lifecycler:
+      ring:
+        replication_factor: 1
+  tracing:
+    enabled: true
+  querier:
+    max_concurrent: 4
+  commonConfig:
+    replication_factor: 1
+    path_prefix: /var/loki
+  compactor:
+    working_directory: /var/loki/compactor
+    compaction_interval: 10m
+    retention_enabled: true
+    retention_delete_delay: 2h
+    retention_delete_worker_count: 150
+    delete_request_store: s3
+  limits_config:
+    max_line_size: 256kb
+    reject_old_samples: true
+    retention_period: 7d
+    reject_old_samples_max_age: 168h
+    max_cache_freshness_per_query: 1m
+    split_queries_by_interval: 15m
+    query_timeout: 300s
+    volume_enabled: true
+    max_query_lookback: 168h
+
+table_manager:
+  retention_deletes_enabled: true
+  retention_period: 2
+
+deploymentMode: SimpleScalable
+
+backend:
+  replicas: 1
+  persistence:
+    size: 5Gi
+    storageClass: hcloud-volumes
+
+read:
+  replicas: 1
+  persistence:
+    size: 5Gi
+    storageClass: hcloud-volumes
+
+write:
+  replicas: 1
+  persistence:
+    size: 5Gi
+    storageClass: hcloud-volumes
+
+# Enable minio for storage
+minio:
+  enabled: true
+  persistence:
+    size: 10Gi
+  resources:
+    requests:
+      memory: 1Gi
+  buckets:
+    - name: chunks
+      policy: none
+      purge: false
+    - name: ruler
+      policy: none
+      purge: false
+    - name: admin
+      policy: none
+      purge: false
+
+# Zero out replica counts of other deployment modes
+singleBinary:
+  replicas: 0
+
+ingester:
+  replicas: 0
+
+querier:
+  replicas: 0
+
+queryFrontend:
+  replicas: 0
+
+queryScheduler:
+  replicas: 0
+
+distributor:
+  replicas: 0
+
+compactor:
+  # enabled: 
+  replicas: 0
+  # persistence:
+  #   enabled: true
+
+indexGateway:
+  replicas: 0
+
+bloomCompactor:
+  replicas: 0
+
+bloomGateway:
+  replicas: 0
+
+ingress:
+  enabled: false
+  annotations: {}
+
+test:
+  enabled: false
+
+monitoring:
+  serviceMonitor:
+    enabled: false
+    labels: {}
+  selfMonitoring:
+    enabled: false
+    grafanaAgent:
+      installOperator: false
+
+gateway:
+  enabled: true
+
+ruler:
+  enabled: true
+  persistence:
+    enabled: true
+    size: 5Gi
+
+prometheus:
+  enabled: false
+
+chunksCache:
+  allocatedMemory: 512Mi
+
+grafana:
+  enabled: true
+

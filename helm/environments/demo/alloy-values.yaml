@@ -1,0 +1,71 @@
+alloy:
+  configMap:
+    create: true
+    content: |
+      logging {
+        level = "info"
+      }
+
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "drift_namespace" {
+        targets = discovery.kubernetes.pods.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "drift-detection"
+          action        = "keep"
+        }
+
+        rule {
+          source_labels = ["__meta_kubernetes_pod_phase"]
+          regex         = "Running"
+          action        = "keep"
+        }
+      }
+
+      loki.source.kubernetes "drift_logs" {
+        targets    = discovery.relabel.drift_namespace.output
+        forward_to = [loki.process.drift.receiver]
+      }
+
+      loki.process "drift" {
+        forward_to = [loki.write.default.receiver]
+
+        stage.regex {
+          expression = "DRIFT (?P<extracted_json>\\{.*\\})"
+        }
+
+        stage.json {
+          source = "extracted_json"
+          expressions = {
+            category = "category",
+            type     = "type",
+          }
+        }
+
+        stage.labels {
+          values = {
+            category = "",
+            type     = "",
+          }
+        }
+      }
+
+      loki.write "default" {
+        endpoint {
+          url = "http://loki-write.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }
+  resources:
+    limits:
+      cpu: 200m
+      memory: 256Mi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+
+  daemonset:
+    enabled: true

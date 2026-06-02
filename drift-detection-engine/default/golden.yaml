@@ -1,0 +1,26 @@
+network:
+  rules:
+    - source: frontend
+      destination: backend
+      port: 80
+      protocol: TCP
+  required_policy_namespaces:
+    - application
+security:
+  allowed_images:
+    - nginx
+    - hashicorp/http-echo
+  allow_privileged: false
+  allow_host_network: false
+  excluded_namespaces:
+    - kube-system
+    - kube-public
+    - kube-node-lease
+    - cilium
+    - cert-manager
+    - system-upgrade
+  rbac:
+    forbidden_wildcards: true
+    block_cluster_admin: true
+    blocked_service_accounts:
+      - "application"

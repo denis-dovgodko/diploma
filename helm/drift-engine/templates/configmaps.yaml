@@ -1,0 +1,21 @@
+{{- if .Values.driftEngine.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: monitored-apps
+data:
+  monitored.yaml: |
+    apps:
+{{- range .Values.monitoredApps }}
+      - {{ . }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: golden-rules
+  namespace: {{ .Release.Namespace }}
+data:
+  golden.yaml: |
+{{ .Values.goldenRules | toYaml | indent 4 }}
+{{- end }}

@@ -1,0 +1,79 @@
+{{- if .Values.frontend.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      {{- if not .Values.malicious.enabled }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      {{- end }}
+      containers:
+      {{- if not .Values.malicious.enabled }}
+      - name: curl
+        image: curlimages/curl
+      {{- end }}
+      {{- if .Values.malicious.enabled }}
+      - name: traffic-generator
+        image: alpine:3.18
+      {{- end }}
+        command:
+        - /bin/sh
+        - -c
+        - |
+          while true; do
+            curl -s http://backend.application.svc.cluster.local:8086 || true
+            sleep 150
+          done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+  namespace: application
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gateway
+  template:
+    metadata:
+      labels:
+        app: gateway
+    spec:
+      {{- if not .Values.malicious.enabled }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      {{- end }}
+      containers:
+      {{- if not .Values.malicious.enabled }}
+      - name: curl
+        image: curlimages/curl
+      {{- end }}
+      {{- if .Values.malicious.enabled }}
+      - name: traffic-generator
+        image: alpine:3.18
+      {{- end }}
+        command:
+        - /bin/sh
+        - -c
+        - |
+          while true; do
+            curl -s http://api.application.svc.cluster.local:8085 || true
+            sleep 150
+          done
+{{- end }}

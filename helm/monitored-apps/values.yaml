@@ -1,0 +1,14 @@
+api:
+  enabled: true
+
+backend:
+  enabled: true
+
+frontend:
+  enabled: true
+
+networkPolicy:
+  enabled: true
+
+malicious:
+  enabled: true

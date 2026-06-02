@@ -1,0 +1,94 @@
+{{- if .Values.driftEngine.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: drift-engine
+  namespace: drift-detection
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: drift-engine
+rules:
+- apiGroups: [""]
+  resources: ["pods", "nodes", "namespaces"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: [""]
+  resources: ["pods/log"]
+  verbs: ["get"]
+- apiGroups: ["rbac.authorization.k8s.io"]
+  resources: ["roles", "rolebindings", "clusterroles", "clusterrolebindings"]
+  verbs: ["get", "list", "watch"]
+- apiGroups: ["networking.k8s.io"]
+  resources: ["networkpolicies"]
+  verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: drift-engine
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: drift-engine
+subjects:
+- kind: ServiceAccount
+  name: drift-engine
+  namespace: drift-detection
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drift-engine
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.driftEngine.replicas | default 1 }}
+  selector:
+    matchLabels:
+      app: drift-engine
+  template:
+    metadata:
+      labels:
+        app: drift-engine
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      serviceAccountName: drift-engine
+      containers:
+      - name: drift-detection-engine
+        image: "{{ .Values.driftEngine.image.repository }}:{{ .Values.driftEngine.image.tag }}"
+        imagePullPolicy: {{ .Values.driftEngine.image.pullPolicy | default "IfNotPresent" }}
+        env:
+        - name: HUBBLE_RELAY
+          value: "{{ .Values.driftEngine.hubbleRelay }}"
+        - name: RULES_PATH
+          value: "/etc/config/golden.yaml"
+        - name: MONITORED_APPS_PATH
+          value: "/etc/config/monitored.yaml"
+        - name: SCAN_INTERVAL
+          value: "{{ .Values.driftEngine.scanInterval | default "180" }}"
+        ports:
+        - containerPort: {{ .Values.driftEngine.service.port | default 8080 }}
+        volumeMounts:
+        - name: config
+          mountPath: /etc/config
+          readOnly: true
+      volumes:
+      - name: config
+        projected:
+          sources:
+          - configMap:
+              name: golden-rules
+              items:
+              - key: golden.yaml
+                path: golden.yaml
+          - configMap:
+              name: monitored-apps
+              items:
+              - key: monitored.yaml
+                path: monitored.yaml
+{{- end }}

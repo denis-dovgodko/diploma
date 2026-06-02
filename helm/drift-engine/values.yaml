@@ -1,0 +1,49 @@
+driftEngine:
+  enabled: true
+  replicas: 1
+  hubbleRelay: "hubble-relay.kube-system.svc.cluster.local:80"
+  scanInterval: "180"
+  image:
+    repository: "denisdovgodko/drift-detection-engine"
+    tag: "1.7.21"
+    pullPolicy: "IfNotPresent"
+  service:
+    port: 8080
+
+monitoredApps:
+  - api
+  - backend
+
+goldenRules:
+  network:
+    rules:
+      - source: frontend
+        destination: backend
+        port: 8086
+        protocol: TCP
+      - source: api-gateway
+        destination: api
+        port: 8085
+        protocol: TCP
+    required_policy_namespaces:
+      - application
+      - drift-detection
+  security:
+    allowed_images:
+      - nginxinc/nginx-unprivileged
+      - hashicorp/http-echo
+      - curlimages/curl
+      - denisdovgodko/drift-detection-engine
+    allow_privileged: false
+    allow_host_network: false
+    excluded_namespaces:
+      - kube-system
+      - kube-public
+      - kube-node-lease
+      - cilium
+      - cert-manager
+      - monitoring
+      - system-upgrade
+    rbac:
+      forbidden_wildcards: true
+      block_cluster_admin: true
