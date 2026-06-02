@@ -78,13 +78,6 @@ inputs = {
     automatically_upgrade_os = true
     initial_k3s_channel = "stable"
 
-    # etcd_s3_backup = {
-    #   etcd-s3-endpoint        = "fsn1.your-objectstorage.com"
-    #   etcd-s3-access-key      = dependency.secrets_manager.outputs.secrets["s3_backups_access"]
-    #   etcd-s3-secret-key      = dependency.secrets_manager.outputs.secrets["s3_backups_secret"]
-    #   etcd-s3-bucket          = "acm-dev-k3s-backups"
-    # }
-
     dns_servers = [
       "1.1.1.1",
       "8.8.8.8",
